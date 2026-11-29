@@ -31,6 +31,18 @@ describe('parseAgyModelsOutput', () => {
         ])
     })
 
+    it('parses agy 1.5.20 tab-separated id and display-name columns', () => {
+        expect(_parseAgyModelsOutputForTests([
+            'gemini-4-neon-high\tGemini 4 Neon (High)',
+            'gemini-4-neon-xhigh\tGemini 4 Neon (XHigh)',
+            'gemini-pro-orchestrator-neon\tOrchestrator (Neon)'
+        ].join('\n'))).toEqual([
+            { modelId: 'gemini-4-neon-high', name: 'Gemini 4 Neon (High)' },
+            { modelId: 'gemini-4-neon-xhigh', name: 'Gemini 4 Neon (XHigh)' },
+            { modelId: 'gemini-pro-orchestrator-neon', name: 'Orchestrator (Neon)' }
+        ])
+    })
+
     it('keeps legacy display-name-only output compatible', () => {
         expect(_parseAgyModelsOutputForTests('Gemini 3.5 Flash (High)\n')).toEqual([
             { modelId: 'gemini-3.5-flash-high', name: 'Gemini 3.5 Flash (High)' }

@@ -42,7 +42,7 @@ export function buildAgyHeadlessArgs(opts: {
     model?: string;
     permissionMode: PermissionMode;
     mode?: 'accept-edits' | 'plan';
-    effort?: 'low' | 'medium' | 'high';
+    effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 }): string[] {
     const args = ['-p', opts.prompt, '--output-format', 'stream-json'];
     if (opts.conversationId) {
@@ -398,7 +398,7 @@ export class AgyHeadlessDriver extends RemoteLauncherBase {
             conversationId: this.conversationId ?? undefined,
             model: sessionModel,
             permissionMode: mode.permissionMode,
-            effort: sessionEffort === 'low' || sessionEffort === 'medium' || sessionEffort === 'high'
+            effort: sessionEffort === 'low' || sessionEffort === 'medium' || sessionEffort === 'high' || sessionEffort === 'xhigh' || sessionEffort === 'max'
                 ? sessionEffort
                 : undefined,
         });

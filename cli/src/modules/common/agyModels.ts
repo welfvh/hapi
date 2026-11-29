@@ -60,10 +60,11 @@ function parseAgyModelsOutput(output: string): AgyModelsResponse['availableModel
     for (const raw of clean.split('\n')) {
         const line = raw.trim()
         if (!line) continue
-        // agy 1.1.5 prints two columns: the exact wire id, then the display
-        // name separated by two or more spaces. Never derive an id from the
-        // whole row: that produced ids such as `<id>-<id>`.
-        const columns = line.match(/^([a-z0-9][a-z0-9._/-]*)\s{2,}(.+)$/i)
+        // agy prints two columns: the exact wire id, then the display name
+        // separated by a tab (non-TTY in agy 1.5.20+) or two or more spaces
+        // (TTY / agy 1.1.5). Never derive an id from the whole row: that
+        // produced ids such as `<id>-<id>`.
+        const columns = line.match(/^([a-z0-9][a-z0-9._/-]*)(?:\t+|\s{2,})(.+)$/i)
         if (columns) {
             const modelId = columns[1]
             if (seen.has(modelId)) continue
