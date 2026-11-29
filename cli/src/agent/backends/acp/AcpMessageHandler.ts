@@ -43,6 +43,7 @@ function resolveToolInputFallbacks(
 type DerivedToolName = ReturnType<typeof deriveToolNameWithSource>;
 
 const REASONING_SNAPSHOT_INTERVAL_MS = 250;
+const TEXT_SNAPSHOT_INTERVAL_MS = 250;
 
 // ACP gives no "message finished" signal for a turn's last text segment. HAPI
 // buffers assistant text and only emits it at explicit boundaries (tool_call /
@@ -510,6 +511,8 @@ export class AcpMessageHandler {
     // message shape (no id).
     private textStreamId: string | null = null;
     private textIdleTimer: ReturnType<typeof setTimeout> | null = null;
+    private lastTextSnapshotAt: number | null = null;
+    private lastTextSnapshotText = '';
     // Array buffer avoids the O(N²) string concatenation that per-token
     // ACP streams (OpenCode/Zen emits one chunk per generated token) would
     // otherwise incur — a 10k-token reasoning trace allocates 10k full-buffer
@@ -538,6 +541,8 @@ export class AcpMessageHandler {
         this.acceptingUpdates = false;
         this.bufferedText = '';
         this.textStreamId = null;
+        this.lastTextSnapshotAt = null;
+        this.lastTextSnapshotText = '';
         this.clearTextIdleFlushTimer();
         this.bufferedReasoning = [];
         this.resetReasoningState();
@@ -588,6 +593,8 @@ export class AcpMessageHandler {
             if (!this.textStreamId) {
                 this.textStreamId = randomUUID();
             }
+            this.lastTextSnapshotAt = Date.now();
+            this.lastTextSnapshotText = text;
             this.onMessage({
                 type: 'text',
                 text,
@@ -600,6 +607,8 @@ export class AcpMessageHandler {
         const id = this.textStreamId;
         this.bufferedText = '';
         this.textStreamId = null;
+        this.lastTextSnapshotAt = null;
+        this.lastTextSnapshotText = '';
         this.clearTextIdleFlushTimer();
         if (isInternalEventJson(text)) {
             return;
@@ -663,6 +672,8 @@ export class AcpMessageHandler {
     discardBuffers(): void {
         this.bufferedText = '';
         this.textStreamId = null;
+        this.lastTextSnapshotAt = null;
+        this.lastTextSnapshotText = '';
         this.clearTextIdleFlushTimer();
         this.resetReasoningState();
     }
@@ -711,7 +722,26 @@ export class AcpMessageHandler {
 
     private appendTextChunk(text: string): void {
         this.appendTextChunkContent(text);
+        if (this.options.flavor === 'agy') {
+            this.emitTextSnapshotIfDue();
+        }
         this.refreshTextIdleFlushTimer();
+    }
+
+    private emitTextSnapshotIfDue(): void {
+        const now = Date.now();
+        if (this.lastTextSnapshotAt === null) {
+            this.lastTextSnapshotAt = now;
+            return;
+        }
+        if (now - this.lastTextSnapshotAt < TEXT_SNAPSHOT_INTERVAL_MS) {
+            return;
+        }
+        if (!this.bufferedText || this.bufferedText === this.lastTextSnapshotText) {
+            this.lastTextSnapshotAt = now;
+            return;
+        }
+        this.flushText('idle');
     }
 
     private appendTextChunkContent(text: string): void {
