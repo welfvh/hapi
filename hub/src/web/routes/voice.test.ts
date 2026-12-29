@@ -143,7 +143,11 @@ describe('voice transcription routes', () => {
         form.set('mode', 'standard')
         form.set('language', 'zh-CN')
         form.set('file', new File(['audio bytes'], 'speech.webm', { type: 'audio/webm' }))
-        const res = await app.request('/api/voice/transcription', { method: 'POST', headers, body: form })
+        let idleTimeout = 0
+        const res = await app.request('/api/voice/transcription', { method: 'POST', headers, body: form }, {
+            setIdleTimeout: (seconds: number) => { idleTimeout = seconds }
+        })
+        expect(idleTimeout).toBe(125)
 
         expect(res.status).toBe(200)
         expect(await res.json()).toEqual({ text: 'transcribed text', language: 'en' })

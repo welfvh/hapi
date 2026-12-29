@@ -647,7 +647,7 @@ export async function startWebServer(options: {
                 }
             }
         },
-        fetch: async (req: Request, server: { upgrade: (req: Request, opts?: unknown) => boolean }) => {
+        fetch: async (req: Request, server: Pick<BunServer<WebSocketData>, 'upgrade' | 'timeout'>) => {
             const url = new URL(req.url)
             if (url.pathname.startsWith('/socket.io/')) {
                 return socketHandler.fetch(req, server as never)
@@ -706,7 +706,7 @@ export async function startWebServer(options: {
                 return undefined as unknown as Response
             }
 
-            return app.fetch(req)
+            return app.fetch(req, { setIdleTimeout: (seconds: number) => server.timeout(req, seconds) })
         }
     })
 
