@@ -161,19 +161,20 @@ describe('generatedImages', () => {
         clearGeneratedImages()
     })
 
-    it('evicts oldest image snapshots when the count limit is exceeded', () => {
-        for (let i = 0; i < 101; i += 1) {
-            registerGeneratedImage({
-                id: `image-${i}`,
-                path: `/tmp/image-${i}.png`,
-                mimeType: 'image/png',
-                bytes: Buffer.from(`image-${i}`)
-            })
-        }
+    it('evicts the oldest snapshot from memory while preserving its on-disk original', () => {
+        const images = Array.from({ length: 101 }, (_, i) => registerGeneratedImage({
+            id: `image-${i}`,
+            path: `/tmp/image-${i}.png`,
+            mimeType: 'image/png',
+            bytes: Buffer.from(`image-${i}`)
+        }))
 
-        expect(getGeneratedImage('image-0')).toBeNull()
-        expect(getGeneratedImage('image-1')).not.toBeNull()
-        expect(getGeneratedImage('image-100')).not.toBeNull()
+        // Cache hits return the registered object. Disk reads reconstruct it.
+        const restored = getGeneratedImage('image-0')
+        expect(restored).not.toBe(images[0])
+        expect(restored).toEqual(images[0])
+        expect(getGeneratedImage('image-1')).toBe(images[1])
+        expect(getGeneratedImage('image-100')).toBe(images[100])
         clearGeneratedImages()
     })
 
