@@ -3,6 +3,9 @@ import { z } from 'zod'
 import { jwtVerify } from 'jose'
 
 export type WebAppEnv = {
+    Bindings: {
+        setIdleTimeout?: (seconds: number) => void
+    }
     Variables: {
         userId: number
         namespace: string

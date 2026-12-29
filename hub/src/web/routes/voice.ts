@@ -583,6 +583,9 @@ export function createVoiceRoutes(options: { dataDir?: string } = {}): Hono<WebA
             return c.json({ error: 'Unsupported audio file type' }, 400)
         }
 
+        // Long recordings can exceed Bun’s default 30s idle limit. Extend only
+        // after authentication and body validation, through the upstream deadline.
+        c.env?.setIdleTimeout?.(Math.ceil(TRANSCRIPTION_TIMEOUT_MS / 1000) + 5)
         return transcribeStandard(provider.data, file, language.data)
     })
 
