@@ -1,3 +1,4 @@
+import { stageRequest, stageVoice } from './voiceStage'
 import { compareSessionSummaries } from '@hapi/protocol'
 import {
     AcknowledgeModelErrorRequestSchema,
@@ -746,6 +747,22 @@ export function createSessionsRoutes(
             resumed: result.resumed,
             ...(result.cursorSessionProtocol ? { cursorSessionProtocol: result.cursorSessionProtocol } : {})
         })
+    })
+
+    app.post('/sessions/:id/voice-stage/:take', bodyLimit({ maxSize: 600 * 1024 }), async (c) => {
+        const engine = requireSyncEngine(c, getSyncEngine)
+        if (engine instanceof Response) return engine
+        const access = requireSessionFromParam(c, engine, { requireActive: true })
+        if (access instanceof Response) return access
+        const take = c.req.param('take')
+        const input = stageRequest.safeParse(await c.req.json().catch(() => null))
+        if (!input.success || !/^[a-f0-9-]{36}$/.test(take)) return c.json({ error: 'Invalid voice stage' }, 400)
+        const key = JSON.stringify([c.get('namespace'), access.sessionId, take])
+        const result = stageVoice(key, input.data)
+        if (result === null) return c.json({ error: 'Incomplete voice stage' }, 409)
+        if (typeof result === 'number') return c.json({ received: result })
+        if (!('filename' in input.data)) return c.json({ error: 'Missing filename' }, 400)
+        return c.json(await engine.uploadFile(access.sessionId, input.data.filename, result.toString('base64'), 'audio/wav'))
     })
 
     app.post('/sessions/:id/upload', async (c) => {
